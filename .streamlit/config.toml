@@ -1,0 +1,29 @@
+# SmartCare AI+ / IPCMS+ -- base Streamlit theme.
+#
+# Milestone 4 UI pass, root-cause fix for Part 4/7 (white-on-white text):
+# assets/css/style.css has always assumed the app starts from Streamlit's
+# DARK theme and layers the glassmorphism look on top of it -- but this
+# file didn't actually exist, so every native widget (selectbox, dataframe,
+# popovers, etc.) was silently falling back to Streamlit's default LIGHT
+# theme underneath our custom CSS. Any element our stylesheet doesn't
+# explicitly re-color (or a portal/popover that renders outside the
+# themed tree) therefore showed light-theme colors -- e.g. a white
+# dropdown background with our light --text-primary text on top of it.
+# Setting base="dark" here, with colors matching assets/css/style.css's
+# :root tokens, closes that gap at the source instead of chasing every
+# individual widget with CSS overrides.
+[theme]
+base = "dark"
+primaryColor = "#22D3EE"
+backgroundColor = "#0B1220"
+secondaryBackgroundColor = "#1A2740"
+textColor = "#F5F9FF"
+font = "sans serif"
+
+[server]
+headless = true
+enableCORS = false
+enableXsrfProtection = true
+
+[client]
+toolbarMode = "minimal"

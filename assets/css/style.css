@@ -1,0 +1,772 @@
+/* =========================================================================
+   SmartCare AI+  --  Design tokens & glassmorphism theme (Phase 3)
+   Signature element: a live animated ECG pulse line (drawn, not decorative)
+
+   CONTRAST FIX NOTES (read before touching selectors below):
+   1. The app now ships .streamlit/config.toml with base="dark", so every
+      native widget starts from a dark-appropriate palette instead of
+      Streamlit's default light theme. This file layers the glass look
+      on top and closes any remaining gaps (popovers/menus render in a
+      portal outside the themed tree and need explicit rules).
+   2. Every card in dashboard/*.py is now built with st.container(border=True)
+      instead of hand-rolled "<div class='glass-card'>...</div>" markdown
+      pairs. Streamlit renders each st.markdown() call as its own sibling
+      DOM node, so a div opened in one call and closed in another never
+      actually wraps the widgets in between -- that was the root cause of
+      the "empty box, then unstyled floating text" bug. Real containers
+      (data-testid="stVerticalBlockBorderWrapper") do wrap their children,
+      so we style that test-id directly.
+   ========================================================================= */
+
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap');
+
+:root {
+  /* ---- Color tokens ---- */
+  --bg-deep: #0B1220;
+  --bg-deep-2: #0F1B2E;
+  --panel-glass: rgba(255, 255, 255, 0.065);
+  --panel-glass-strong: rgba(255, 255, 255, 0.11);
+  --panel-border: rgba(255, 255, 255, 0.16);
+  --accent-cyan: #22D3EE;
+  --accent-violet: #8B5CF6;
+  --accent-rose: #FB7185;
+  --accent-green: #34D399;
+  --accent-amber: #F59E0B;
+  --text-primary: #F5F9FF;
+  --text-muted: #B7C6DC;
+  --input-bg: #1A2740;
+  --input-text: #FFFFFF;
+
+  /* ---- Type ---- */
+  --font-display: 'Space Grotesk', sans-serif;
+  --font-body: 'Inter', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --base-size: 17px;
+}
+
+/* Hide Streamlit chrome so this reads like a real product, not a notebook */
+#MainMenu, footer {visibility: hidden; height: 0;}
+.block-container {padding-top: 1.4rem !important; max-width: 1280px;}
+
+html { font-size: var(--base-size); }
+html, body, [class*="css"] {
+  font-family: var(--font-body);
+  color: var(--text-primary) !important;
+}
+p, span, div, li, label, .stMarkdown, .stCaption { color: var(--text-primary); }
+
+/* ---- Reset Streamlit's own default block/column chrome, app-wide ----
+   Depending on theme/version, Streamlit can draw its own default
+   border/background on plain st.columns()/vertical-block wrappers even
+   when we never asked for a bordered container. Layered underneath our
+   intentional .glass-card / st.container(border=True) styling below,
+   that produced a visible "double card" / nested-box look with cramped,
+   near-overlapping edges. Flatten every block/column wrapper by default;
+   the more specific selectors further down (which target ONLY genuine
+   st.container(border=True) wrappers and our own .glass-card class) win
+   regardless of source order because they're more specific. */
+[data-testid="stVerticalBlock"],
+[data-testid="stHorizontalBlock"],
+[data-testid="column"],
+[data-testid="stColumn"] {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+
+/* ---- App background: flat deep navy (no aurora glow overlay) ---- */
+.stApp {
+  background: linear-gradient(180deg, var(--bg-deep) 0%, var(--bg-deep-2) 100%);
+  background-attachment: fixed;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-display) !important;
+  letter-spacing: -0.02em;
+  color: var(--text-primary) !important;
+}
+h1 { font-size: 2.3rem !important; }
+h2 { font-size: 1.85rem !important; }
+h3 { font-size: 1.45rem !important; }
+h4, h5 { font-size: 1.2rem !important; }
+p, li, .stMarkdown p { font-size: 1.03rem; line-height: 1.6; }
+.stCaption, [data-testid="stCaptionContainer"] { font-size: 0.95rem !important; color: var(--text-muted) !important; }
+
+/* ---- Real card container (st.container(border=True)) ---- */
+[data-testid="stVerticalBlockBorderWrapper"] > div > [data-testid="stVerticalBlock"] {
+  background: var(--panel-glass);
+  border: 1px solid var(--panel-border);
+  border-radius: 20px;
+  padding: 1.5rem 1.7rem;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+[data-testid="stVerticalBlockBorderWrapper"]:has(> div > [data-testid="stVerticalBlock"]):hover > div > [data-testid="stVerticalBlock"] {
+  border-color: rgba(34, 211, 238, 0.4);
+  box-shadow: 0 14px 40px rgba(34, 211, 238, 0.14);
+}
+
+/* Legacy hand-built glass-card (still used for static, single-call markup
+   like the landing page and stat tiles, where it works correctly because
+   everything lives in one st.markdown() call). */
+.glass-card {
+  background: var(--panel-glass);
+  border: 1px solid var(--panel-border);
+  border-radius: 20px;
+  padding: 1.6rem 1.8rem;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+  animation: card-in 0.5s ease both;
+}
+.glass-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(34, 211, 238, 0.45);
+  box-shadow: 0 14px 40px rgba(34, 211, 238, 0.14);
+}
+@keyframes card-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ---- Gradient text ---- */
+.gradient-text {
+  background: linear-gradient(90deg, var(--accent-cyan), var(--accent-violet) 55%, var(--accent-rose));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ---- Hero ---- */
+.hero-wrap { padding: 2.2rem 0 1rem 0; }
+.hero-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--accent-cyan);
+}
+.hero-title {
+  font-size: 3.2rem;
+  font-weight: 700;
+  line-height: 1.08;
+  margin: 0.35rem 0 0.6rem 0;
+  color: var(--text-primary);
+}
+.hero-sub {
+  color: var(--text-muted);
+  font-size: 1.14rem;
+  max-width: 640px;
+  line-height: 1.6;
+}
+
+/* ---- Signature: animated ECG pulse ---- */
+.ecg-wrap { width: 100%; height: 90px; overflow: hidden; margin: 0.4rem 0 1.2rem 0; }
+.ecg-line {
+  fill: none;
+  stroke: var(--accent-rose);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 6px rgba(251, 113, 133, 0.65));
+  stroke-dasharray: 1400;
+  stroke-dashoffset: 1400;
+  animation: draw-ecg 3.2s linear infinite;
+}
+@keyframes draw-ecg { to { stroke-dashoffset: 0; } }
+
+/* ---- Stat / feature cards ---- */
+.stat-card { text-align: center; padding: 1.3rem 1rem; }
+.stat-value {
+  font-family: var(--font-mono);
+  font-size: 2.05rem;
+  font-weight: 600;
+  color: var(--accent-cyan);
+}
+.stat-label { color: var(--text-muted); font-size: 0.92rem; margin-top: 0.25rem; }
+.feature-icon { font-size: 1.7rem; }
+
+/* ---- Risk / status badges ---- */
+.risk-badge {
+  display: inline-block;
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1rem;
+  letter-spacing: 0.02em;
+}
+.risk-low { background: rgba(52, 211, 153, 0.18); color: #6EE7B7; border: 1px solid rgba(52,211,153,0.4); }
+.risk-moderate { background: rgba(245, 158, 11, 0.18); color: #FCD34D; border: 1px solid rgba(245,158,11,0.4); }
+.risk-high { background: rgba(251, 113, 133, 0.18); color: #FDA4AF; border: 1px solid rgba(251,113,133,0.5); }
+
+/* ---- Buttons ---- */
+div.stButton > button, button[kind="primary"], div.stFormSubmitButton > button {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.05rem;
+  padding: 0.75rem 1.4rem;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: linear-gradient(120deg, var(--accent-violet), var(--accent-cyan));
+  color: #061018 !important;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+  width: 100%;
+}
+div.stButton > button *, div.stFormSubmitButton > button * { color: #061018 !important; }
+div.stButton > button:hover, div.stFormSubmitButton > button:hover {
+  transform: translateY(-2px) scale(1.015);
+  box-shadow: 0 10px 26px rgba(34, 211, 238, 0.32);
+  filter: brightness(1.08);
+}
+div.stButton > button:active { transform: translateY(0); }
+
+/* =========================================================================
+   INPUT VISIBILITY -- explicit dark surface + near-white text on every
+   possible widget, including autofill states and BaseWeb portal popovers
+   that render outside the normal component tree.
+   ========================================================================= */
+.stTextInput input,
+.stNumberInput input,
+.stDateInput input,
+.stTimeInput input,
+.stTextArea textarea,
+textarea,
+.stSelectbox div[data-baseweb="select"] > div,
+.stMultiSelect div[data-baseweb="select"] > div {
+  background-color: var(--input-bg) !important;
+  color: var(--input-text) !important;
+  -webkit-text-fill-color: var(--input-text) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.24) !important;
+  border-radius: 12px !important;
+  caret-color: var(--input-text) !important;
+  font-size: 1.05rem !important;
+  font-weight: 500;
+}
+.stTextInput input:focus, .stNumberInput input:focus, .stDateInput input:focus,
+.stTimeInput input:focus, .stTextArea textarea:focus {
+  border-color: var(--accent-cyan) !important;
+  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.25) !important;
+}
+/* Chrome/Safari autofill trick: huge inset shadow repaints the bg color */
+input:-webkit-autofill, input:-webkit-autofill:hover,
+input:-webkit-autofill:focus, input:-webkit-autofill:active {
+  -webkit-text-fill-color: var(--input-text) !important;
+  -webkit-box-shadow: 0 0 0px 1000px var(--input-bg) inset !important;
+  box-shadow: 0 0 0px 1000px var(--input-bg) inset !important;
+  caret-color: var(--input-text) !important;
+}
+.stTextInput input::placeholder, .stTextArea textarea::placeholder, textarea::placeholder {
+  color: rgba(255, 255, 255, 0.5) !important;
+  -webkit-text-fill-color: rgba(255, 255, 255, 0.5) !important;
+}
+/* Dropdown popover + option list (rendered in a portal at <body> level) */
+div[data-baseweb="popover"] { z-index: 9999 !important; }
+div[data-baseweb="popover"] ul[role="listbox"],
+div[data-baseweb="popover"] div[data-baseweb="menu"] {
+  background-color: #16223A !important;
+  border: 1px solid var(--panel-border) !important;
+}
+div[data-baseweb="popover"] li, div[data-baseweb="popover"] li span,
+div[data-baseweb="popover"] li div {
+  color: var(--input-text) !important;
+  font-size: 1.02rem !important;
+}
+div[data-baseweb="popover"] li:hover { background-color: rgba(34, 211, 238, 0.16) !important; }
+/* Calendar / time picker popovers */
+div[data-baseweb="calendar"] { background-color: #16223A !important; }
+div[data-baseweb="calendar"] * { color: var(--input-text) !important; }
+
+label, .stRadio label, .stSelectbox label, .stCheckbox label, .stSlider label,
+[data-testid="stWidgetLabel"] p {
+  color: var(--text-primary) !important;
+  font-weight: 600 !important;
+  font-size: 1rem !important;
+  opacity: 1 !important;
+}
+.stRadio [role="radiogroup"] label span, .stCheckbox span { color: var(--text-primary) !important; }
+
+/* ---- Tabs (role switcher, section tabs) ---- */
+.stTabs [data-baseweb="tab-list"] { gap: 6px; }
+.stTabs [data-baseweb="tab"] {
+  background: var(--panel-glass);
+  border: 1px solid var(--panel-border);
+  border-radius: 12px 12px 0 0;
+  padding: 12px 20px;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.02rem;
+  color: var(--text-primary) !important;
+}
+.stTabs [data-baseweb="tab"] p { color: var(--text-primary) !important; font-size: 1.02rem !important; }
+.stTabs [aria-selected="true"] {
+  color: var(--accent-cyan) !important;
+  border-color: rgba(34, 211, 238, 0.45) !important;
+  background: rgba(34, 211, 238, 0.08) !important;
+}
+.stTabs [aria-selected="true"] p { color: var(--accent-cyan) !important; }
+
+/* ---- Alerts ---- */
+.stAlert, [data-testid="stAlertContentInfo"], [data-testid="stAlertContentSuccess"],
+[data-testid="stAlertContentWarning"], [data-testid="stAlertContentError"] {
+  border-radius: 14px;
+}
+.stAlert p, .stAlert span, .stAlert div { color: var(--text-primary) !important; font-size: 1.02rem !important; }
+
+/* ---- Expanders ---- */
+[data-testid="stExpander"] {
+  border: 1px solid var(--panel-border) !important;
+  border-radius: 16px !important;
+  background: var(--panel-glass) !important;
+  overflow: hidden;
+}
+[data-testid="stExpander"] summary { padding: 0.9rem 1.1rem !important; }
+[data-testid="stExpander"] summary span, [data-testid="stExpander"] summary p {
+  color: var(--text-primary) !important;
+  font-weight: 600 !important;
+  font-size: 1.05rem !important;
+}
+[data-testid="stExpander"] summary:hover { background: rgba(34, 211, 238, 0.08); }
+
+/* ---- Dataframes / tables ---- */
+[data-testid="stDataFrame"] { border-radius: 14px; overflow: hidden; border: 1px solid var(--panel-border); }
+
+/* ---- Sidebar ---- */
+section[data-testid="stSidebar"],
+section[data-testid="stSidebar"] [data-testid="stSidebarContent"],
+section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {
+  background: linear-gradient(180deg, rgba(15, 27, 46, 0.97), rgba(11, 18, 32, 0.99)) !important;
+  border-right: 1px solid var(--panel-border);
+}
+section[data-testid="stSidebar"] * { color: var(--text-primary); }
+
+/* Some Streamlit builds give inner block wrappers inside the sidebar a
+   default card-like surface (background/border/shadow/radius) as part of
+   their own base theme -- independent of the .glass-card rules in this
+   file, and independent of whether st.container(border=True) is used.
+   That is what produces a rounded "floating panel" over only PART of the
+   sidebar (nav), leaving the rest (Large Text Mode / Logout) on the plain
+   background below it. Force EVERY nested block-family wrapper inside the
+   sidebar back to fully transparent/flat so the single gradient above is
+   all that ever shows, regardless of which internal test-id variant this
+   Streamlit version happens to use. */
+section[data-testid="stSidebar"] [data-testid^="stVerticalBlock"],
+section[data-testid="stSidebar"] [data-testid="stElementContainer"],
+section[data-testid="stSidebar"] [data-testid="element-container"] {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+section[data-testid="stSidebar"] div.stButton > button {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-primary) !important;
+  text-align: left;
+  justify-content: flex-start;
+  font-weight: 500;
+  box-shadow: none;
+  border: 1px solid transparent;
+}
+section[data-testid="stSidebar"] div.stButton > button * { color: var(--text-primary) !important; }
+section[data-testid="stSidebar"] div.stButton > button:hover {
+  background: rgba(34, 211, 238, 0.14);
+  border-color: rgba(34, 211, 238, 0.35);
+  transform: none;
+  box-shadow: none;
+}
+
+/* Defensive: an empty Streamlit block/column (e.g. a spacer column with
+   nothing written to it) can still render a zero-content wrapper div;
+   without this it can pick up ancestor padding/border and show as a
+   stray empty box. Hide anything that truly has no rendered content. */
+[data-testid="stVerticalBlock"]:empty,
+[data-testid="stElementContainer"]:empty,
+[data-testid="element-container"]:empty {
+  display: none !important;
+}
+
+/* ---- Divider ---- */
+.divider-soft {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+  margin: 1.4rem 0;
+  border: none;
+}
+
+/* ---- Badge (role pill) ---- */
+.role-pill {
+  display: inline-block;
+  padding: 0.3rem 0.9rem;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  border: 1px solid var(--panel-border);
+  background: var(--panel-glass-strong);
+}
+
+/* ---- Chat UI (Phase 3 AI Assistant) ---- */
+[data-testid="stChatMessage"] {
+  background: var(--panel-glass) !important;
+  border: 1px solid var(--panel-border) !important;
+  border-radius: 16px !important;
+  padding: 0.4rem 0.2rem !important;
+  margin-bottom: 0.6rem;
+  animation: card-in 0.35s ease both;
+}
+[data-testid="stChatMessage"] p, [data-testid="stChatMessage"] div, [data-testid="stChatMessage"] li {
+  color: var(--text-primary) !important;
+  font-size: 1.03rem !important;
+  line-height: 1.55;
+}
+[data-testid="stChatInput"] textarea {
+  background-color: var(--input-bg) !important;
+  color: var(--input-text) !important;
+  font-size: 1.05rem !important;
+}
+[data-testid="stChatInput"] { border-top: 1px solid var(--panel-border); }
+
+/* ---- Accessibility: large-text mode toggle target ---- */
+.large-text-mode, .large-text-mode * { font-size: 1.18em !important; line-height: 1.7 !important; }
+.large-text-mode .hero-title { font-size: 1.15em !important; }
+
+/* ---- Progress / spinner ---- */
+.stSpinner > div { border-top-color: var(--accent-cyan) !important; }
+
+/* ---- Metric widget ---- */
+[data-testid="stMetric"] {
+  background: var(--panel-glass);
+  border: 1px solid var(--panel-border);
+  border-radius: 16px;
+  padding: 0.9rem 1.1rem;
+}
+[data-testid="stMetricLabel"] p { color: var(--text-muted) !important; font-size: 0.95rem !important; }
+[data-testid="stMetricValue"] { color: var(--text-primary) !important; font-family: var(--font-mono); }
+
+/* ---- Download button ---- */
+[data-testid="stDownloadButton"] button {
+  background: linear-gradient(120deg, var(--accent-green), var(--accent-cyan)) !important;
+  color: #061018 !important;
+  font-weight: 700 !important;
+}
+[data-testid="stDownloadButton"] button * { color: #061018 !important; }
+
+/* =========================================================================
+   Phase 3.5 -- Personalized AI Hospital Assistant chat UX
+   Additive only: nothing above this block is modified or removed.
+   ========================================================================= */
+
+/* ---- Animated welcome card ---- */
+.chat-welcome-card {
+  position: relative;
+  padding: 1.6rem 1.4rem;
+  border-radius: 20px;
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.16), rgba(34, 211, 238, 0.12));
+  border: 1px solid var(--panel-border);
+  text-align: center;
+  overflow: hidden;
+  animation: chat-fade-in 0.5s ease both;
+  margin-bottom: 0.9rem;
+}
+.chat-welcome-card::before {
+  content: "";
+  position: absolute;
+  inset: -40% -10% auto -10%;
+  height: 140%;
+  background: radial-gradient(circle at 30% 20%, rgba(34, 211, 238, 0.25), transparent 60%),
+              radial-gradient(circle at 80% 80%, rgba(139, 92, 246, 0.25), transparent 55%);
+  pointer-events: none;
+}
+.chat-welcome-icon {
+  font-size: 2.4rem;
+  display: inline-block;
+  animation: heartbeat-pulse 1.6s ease-in-out infinite;
+  filter: drop-shadow(0 0 12px rgba(251, 113, 133, 0.55));
+}
+.chat-welcome-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.3rem;
+  margin-top: 0.3rem;
+}
+.chat-welcome-sub {
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-top: 0.2rem;
+}
+.chat-welcome-desc {
+  color: var(--text-muted);
+  font-size: 0.92rem;
+  margin-top: 0.35rem;
+}
+.chat-example-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+  margin-top: 0.9rem;
+  position: relative;
+}
+.chat-example-chip {
+  background: var(--panel-glass-strong);
+  border: 1px solid var(--panel-border);
+  border-radius: 999px;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+/* Milestone 4: attachment chip shown inside a chat bubble for an
+   uploaded file (image previews use st.image instead, see render_chat_attachment). */
+.chat-attachment-chip {
+  display: inline-block;
+  background: var(--panel-glass-strong);
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  padding: 0.45rem 0.8rem;
+  font-size: 0.85rem;
+  margin-bottom: 0.5rem;
+}
+
+@keyframes heartbeat-pulse {
+  0%, 100% { transform: scale(1); }
+  20% { transform: scale(1.18); }
+  35% { transform: scale(0.95); }
+  50% { transform: scale(1.12); }
+  65% { transform: scale(1); }
+}
+@keyframes chat-fade-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ---- Quick action chips (Task 12) ---- */
+.chat-quick-actions-label {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin: 0.6rem 0 0.35rem 0;
+}
+
+/* ---- Typing indicator ---- */
+.typing-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 14px;
+  background: var(--panel-glass);
+  border: 1px solid var(--panel-border);
+  animation: chat-fade-in 0.25s ease both;
+}
+.typing-label { color: var(--text-muted); font-size: 0.88rem; }
+.typing-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: linear-gradient(120deg, var(--accent-cyan), var(--accent-violet));
+  display: inline-block;
+  animation: typing-bounce 1.1s infinite ease-in-out;
+}
+.typing-dot:nth-child(3) { animation-delay: 0.15s; }
+.typing-dot:nth-child(4) { animation-delay: 0.3s; }
+@keyframes typing-bounce {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.55; }
+  30% { transform: translateY(-4px); opacity: 1; }
+}
+
+/* ---- Booking nudge banner ---- */
+.chat-booking-nudge {
+  padding: 0.6rem 0.9rem;
+  border-radius: 12px;
+  background: linear-gradient(120deg, rgba(52, 211, 153, 0.18), rgba(34, 211, 238, 0.14));
+  border: 1px solid var(--panel-border);
+  font-size: 0.92rem;
+  margin: 0.5rem 0 0.7rem 0;
+  animation: chat-fade-in 0.3s ease both;
+}
+
+/* ---- Slide-in for new chat messages (layers on top of existing card-in) ---- */
+[data-testid="stChatMessage"] { animation: card-in 0.35s ease both, chat-fade-in 0.35s ease both; }
+
+/* ---- Subtle pulse-glow around the chat input while assistant is idle ---- */
+[data-testid="stChatInput"] {
+  box-shadow: 0 0 0 1px var(--panel-border);
+  border-radius: 14px 14px 0 0;
+}
+
+/* =========================================================================
+   MILESTONE 4 UI PASS -- header clipping, remaining contrast gaps, chat
+   bubble polish. Scoped narrowly (specific data-testid/attribute
+   selectors, not blanket element rules) so nothing above is overridden
+   unintentionally. Pairs with .streamlit/config.toml's new base="dark"
+   theme -- that fixes the ROOT CAUSE of most white-on-white reports by
+   giving every native widget a dark starting point; the rules below
+   cover the handful of elements (portals, third-party BaseWeb chips,
+   disabled states) that still need an explicit nudge on top of it.
+   ========================================================================= */
+
+/* ---- Part 5: stop the top of the page from sitting under Streamlit's
+   fixed header bar. toolbarMode="minimal" in config.toml already removes
+   the Deploy button / hamburger clutter; this closes the remaining gap
+   between the (now shorter, but still fixed-position) header and the
+   first heading/card, on every dashboard, not just the landing page. ---- */
+[data-testid="stHeader"] {
+  background: transparent !important;
+  height: 2.75rem;
+}
+.block-container { padding-top: 3rem !important; }
+section[data-testid="stSidebar"] [data-testid="stSidebarContent"] { padding-top: 0.75rem; }
+
+/* Large gradient-clipped headings can visually clip a tall glyph's top/
+   bottom edge when line-height is tight -- give them a hair of breathing
+   room instead of shrinking the font. */
+.hero-title, .gradient-text, h1, h2 {
+  line-height: 1.22 !important;
+  padding-bottom: 0.08em;
+  overflow: visible;
+}
+
+/* ---- Part 4/7: remaining native-widget contrast gaps not already
+   covered by base="dark" + the existing selectbox/popover rules above. ---- */
+
+/* File uploader: drag-and-drop zone text + "Browse files" button. */
+[data-testid="stFileUploaderDropzone"] {
+  background: var(--input-bg) !important;
+  border: 1px dashed var(--panel-border) !important;
+}
+[data-testid="stFileUploaderDropzone"] * { color: var(--text-primary) !important; }
+[data-testid="stFileUploaderDropzone"] button {
+  background: var(--panel-glass-strong) !important;
+  border: 1px solid var(--panel-border) !important;
+  color: var(--text-primary) !important;
+}
+[data-testid="stFileUploaderFile"] { color: var(--text-primary) !important; }
+
+/* Multiselect selected-value "tag" chips render via a third-party BaseWeb
+   component with its own default light background independent of the
+   selectbox rules above. */
+.stMultiSelect span[data-baseweb="tag"] {
+  background: rgba(139, 92, 246, 0.28) !important;
+  border: 1px solid rgba(139, 92, 246, 0.5) !important;
+}
+.stMultiSelect span[data-baseweb="tag"] span { color: var(--text-primary) !important; }
+
+/* Disabled inputs/buttons: keep them visibly "disabled" via opacity, but
+   never let that opacity drop text below a readable contrast floor. */
+.stTextInput input:disabled, .stNumberInput input:disabled, .stTextArea textarea:disabled,
+.stSelectbox div[data-baseweb="select"][aria-disabled="true"] > div {
+  background: rgba(26, 39, 64, 0.6) !important;
+  color: var(--text-muted) !important;
+  opacity: 1 !important;
+  -webkit-text-fill-color: var(--text-muted) !important;
+}
+button:disabled, button:disabled * { opacity: 0.55 !important; }
+
+/* Inline code / code blocks (e.g. inside a chatbot answer). */
+code, pre, .stMarkdown code {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: var(--accent-cyan) !important;
+  border-radius: 6px;
+}
+pre code { color: var(--text-primary) !important; }
+
+/* Tooltips (BaseWeb portal, same family as the dropdown popovers above). */
+div[data-baseweb="tooltip"] {
+  background: #16223A !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--panel-border) !important;
+}
+
+/* ---- Part 2: chat bubble polish -- a touch more breathing room and a
+   softer divider between consecutive messages, without changing the
+   chat layout/behavior itself. ---- */
+[data-testid="stChatMessage"] {
+  padding: 0.15rem 0.1rem;
+  border-radius: 16px;
+}
+[data-testid="stChatMessageContent"] { padding-top: 0.15rem; }
+
+/* =========================================================================
+   UI POLISH PASS -- chat bubbles get a more distinctive, premium feel:
+   assistant vs. user messages read apart at a glance via a subtle tinted
+   edge (not a full color block, so contrast/theme rules above still
+   apply untouched), avatars get a soft glow ring, and the speaker button
+   gets a proper icon-forward design with a "speaking" pulse instead of
+   a plain text button. Purely additive -- no selector here overrides the
+   contrast/layout fixes above it.
+   ========================================================================= */
+
+[data-testid="stChatMessage"] {
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.18);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+[data-testid="stChatMessage"]:hover {
+  border-color: rgba(255, 255, 255, 0.24) !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.24);
+}
+/* Assistant replies get a faint cyan/violet edge to feel like the AI
+   "voice" of the product; user messages stay neutral glass. */
+[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]),
+[data-testid="stChatMessage"]:has(img[alt="🤖"]) {
+  border-left: 2px solid rgba(34, 211, 238, 0.55) !important;
+  background: linear-gradient(120deg, rgba(34, 211, 238, 0.05), rgba(139, 92, 246, 0.04) 60%, transparent) !important;
+}
+[data-testid="stChatMessageAvatarUser"],
+[data-testid="stChatMessageAvatarAssistant"],
+[data-testid="stChatMessage"] [data-testid="stAvatarIcon"] {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.12), 0 0 14px rgba(34, 211, 238, 0.18);
+  border-radius: 999px;
+}
+
+/* Speaker widget iframe: remove the default border/background so it
+   blends into the message it belongs to instead of looking like a
+   separate embedded component. */
+[data-testid="stChatMessage"] iframe {
+  background: transparent !important;
+}
+
+/* Chat input bar -- give it a gentle lifted-glass look distinct from the
+   plain flat bar it had before. */
+[data-testid="stChatInput"] {
+  background: var(--panel-glass) !important;
+  border-radius: 18px 18px 0 0 !important;
+  box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.22);
+  padding-top: 0.35rem !important;
+}
+[data-testid="stChatInput"] textarea {
+  border-radius: 14px !important;
+}
+
+/* Section headings across dashboards get a subtle gradient underline
+   accent -- small, consistent "premium" touch used app-wide rather than
+   a one-off. */
+h2, h3 {
+  position: relative;
+}
+.stTabs [aria-selected="true"] {
+  position: relative;
+}
+.stTabs [aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--accent-cyan), var(--accent-violet));
+}
+
+/* Cards get a slightly richer hover lift than before -- still subtle,
+   not distracting, matches the "premium medical AI platform" brief. */
+[data-testid="stVerticalBlockBorderWrapper"] > div[data-testid="stVerticalBlock"] {
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
